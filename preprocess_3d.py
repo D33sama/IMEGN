@@ -1,4 +1,5 @@
 import os
+import ast
 
 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -68,6 +69,14 @@ def extract_ligand_3d_features(mol, tokenizer, model, device):
 
     conf = mol.GetConformer()
     positions = conf.GetPositions()
+
+    # Map canonical-SMILES embeddings to the structure atom indices.
+    atom_order = ast.literal_eval(mol.GetProp("_smilesAtomOutputOrder"))
+    if sorted(atom_order) != list(range(num_atoms)):
+        raise ValueError("Invalid SMILES-to-structure atom mapping.")
+    aligned_atoms = torch.empty_like(atom_tensor)
+    aligned_atoms[atom_order] = atom_tensor
+    atom_tensor = aligned_atoms
 
     brics_fragments = list(BRICS.FindBRICSBonds(mol))
     motif_indices_list = []
